@@ -1,0 +1,21 @@
+# Python / Backend
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.env
+
+# Node / Frontend
+node_modules/
+.next/
+out/
+.env.local
+.env.*.local
+tsconfig.tsbuildinfo
+.test-dist/
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
