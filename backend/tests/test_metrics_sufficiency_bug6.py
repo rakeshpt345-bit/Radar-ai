@@ -8,7 +8,11 @@ from unittest.mock import patch
 from app.db.repository import utc_now_iso
 from app.research.metrics import calculate_market_metrics
 from app.research.schemas import ModuleResult, ModuleStatus, ResearchScope
-from app.research.scoring import ScoringConfig, calculate_opportunity_scores
+from app.research.scoring import (
+    CUSTOMER_PAIN_ZERO_REVIEWS_BASELINE,
+    ScoringConfig,
+    calculate_opportunity_scores,
+)
 
 
 def _make_module(
@@ -189,3 +193,36 @@ def test_changing_env_min_required_dimensions_updates_sufficiency_and_scoring() 
             created_at=utc_now_iso(),
         )
         assert score_summary["status"] == "scored"
+
+
+def test_zero_google_maps_reviews_uses_20_baseline_at_normal_weight() -> None:
+    """When sufficiency is met without Maps reviews, customer_pain_points scores 20/100 at normal weight."""
+    results = {
+        "demand_analysis": _make_module(
+            "demand_analysis", payload={"interest_index": 60}
+        ),
+        "competitor_discovery": _make_module("competitor_discovery", record_count=10),
+        "product_intelligence": _make_module("product_intelligence", record_count=20),
+    }
+    metrics = calculate_market_metrics(results, min_required_dimensions=2)
+    assert metrics["customer_pain_metrics"]["available"] is False
+
+    score_summary, _ = calculate_opportunity_scores(
+        research_id="r_no_reviews",
+        scope=_scope(),
+        metrics=metrics,
+        config=ScoringConfig(min_required_dimensions=2),
+        created_at=utc_now_iso(),
+    )
+    assert score_summary["status"] == "scored"
+    # Confidence reflects only the 3 live dimensions (0.30 + 0.25 + 0.20 = 0.75)
+    assert score_summary["confidence"] == 0.75
+    pain_dim = score_summary["dimensions"]["customer_pain_points"]
+    assert pain_dim["status"] == "scored"
+    assert pain_dim["score"] == CUSTOMER_PAIN_ZERO_REVIEWS_BASELINE
+    assert pain_dim["weight"] == 0.25
+    assert pain_dim["effective_weight"] == 0.25
+    assert pain_dim["weighted_contribution"] == round(
+        0.25 * CUSTOMER_PAIN_ZERO_REVIEWS_BASELINE, 2
+    )
+    assert pain_dim["baseline_applied"] is True

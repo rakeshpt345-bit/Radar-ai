@@ -11,5 +11,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["tests/**/*.ts", "tests/**/*.tsx", "src/components/DashboardSections.tsx", "src/components/Charts.tsx", "src/lib/api.ts"]
+  "include": ["tests/**/*.ts", "tests/**/*.tsx", "src/components/DashboardSections.tsx", "src/components/CompetitorLocationMap.tsx", "src/components/Charts.tsx", "src/components/ExportPdfButton.tsx", "src/lib/pdfExport.ts", "src/lib/api.ts"]
 }

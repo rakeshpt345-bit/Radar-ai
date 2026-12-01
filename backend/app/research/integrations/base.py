@@ -11,9 +11,15 @@ from urllib import parse as urllib_parse
 from urllib import request as urllib_request
 
 from app.core.config import settings
+from app.research.normalizer import (
+    city_matches_text,
+    extract_valid_coordinates,
+    haversine_km,
+)
 from app.research.schemas import IntegrationResult, ResearchScope
 
 GOOGLE_MAPS_ENDPOINT = "https://api.scrapingdog.com/google_maps"
+GOOGLE_GEOCODING_ENDPOINT = "https://maps.googleapis.com/maps/api/geocode/json"
 
 
 def resolve_api_key(api_key: Optional[str]) -> str:
@@ -150,4 +156,152 @@ def lookup_city_coordinates(
             lon = gps.get("longitude")
             if isinstance(lat, (int, float)) and isinstance(lon, (int, float)):
                 return float(lat), float(lon)
+    return None
+
+
+def geocode_address_google(
+    address: str,
+    *,
+    target_city: str,
+    api_key: Optional[str] = None,
+    city_center: Optional[tuple[float, float]] = None,
+    timeout_seconds: int = 10,
+) -> Optional[dict[str, Any]]:
+    """Geocode a business address via Google Maps Geocoding API and verify city bounds."""
+    resolved_key = (
+        api_key if api_key is not None else settings.google_maps_api_key
+    ).strip()
+    cleaned_address = (address or "").strip()
+    if not resolved_key or not cleaned_address:
+        return None
+
+    query_address = (
+        cleaned_address
+        if city_matches_text(target_city, cleaned_address)
+        else f"{cleaned_address}, {target_city}"
+    )
+    qs = urllib_parse.urlencode({"address": query_address, "key": resolved_key})
+    req = urllib_request.Request(
+        f"{GOOGLE_GEOCODING_ENDPOINT}?{qs}",
+        headers={"User-Agent": "RADAR-AI/1.0"},
+        method="GET",
+    )
+    try:
+        with urllib_request.urlopen(req, timeout=timeout_seconds) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except Exception:  # noqa: BLE001 - safe fallback when geocoding fails
+        return None
+
+    if not isinstance(data, dict) or data.get("status") != "OK":
+        return None
+    results = data.get("results") or []
+    if not results or not isinstance(results[0], dict):
+        return None
+
+    first = results[0]
+    formatted = str(first.get("formatted_address") or "")
+    components_text = " ".join(
+        str(comp.get("long_name") or "")
+        for comp in (first.get("address_components") or [])
+        if isinstance(comp, dict)
+    )
+    if not (
+        city_matches_text(target_city, formatted)
+        or city_matches_text(target_city, components_text)
+    ):
+        return None
+
+    location = (first.get("geometry") or {}).get("location") or {}
+    lat, lon = extract_valid_coordinates(
+        {"latitude": location.get("lat"), "longitude": location.get("lng")}
+    )
+    if lat is None or lon is None:
+        return None
+
+    if city_center is not None:
+        if haversine_km(city_center[0], city_center[1], lat, lon) > 80.0:
+            return None
+
+    return {
+        "latitude": lat,
+        "longitude": lon,
+        "place_id": first.get("place_id"),
+        "formatted_address": formatted,
+    }
+
+
+OPEN_METEO_GEOCODING_ENDPOINT = "https://geocoding-api.open-meteo.com/v1/search"
+PHOTON_GEOCODING_ENDPOINT = "https://photon.komoot.io/api/"
+
+
+def geocode_city_free(
+    target_city: str,
+    timeout_seconds: int = 5,
+) -> Optional[tuple[float, float]]:
+    """Resolve city coordinates via free Open-Meteo / Photon geocoders when Google Geocoding is unavailable."""
+    cleaned = (target_city or "").strip()
+    if not cleaned:
+        return None
+    city_token = cleaned.split(",")[0].strip()
+
+    # 1. Open-Meteo Geocoding API
+    try:
+        qs = urllib_parse.urlencode(
+            {"name": city_token, "count": 5, "language": "en", "format": "json"}
+        )
+        req = urllib_request.Request(
+            f"{OPEN_METEO_GEOCODING_ENDPOINT}?{qs}",
+            headers={"User-Agent": "RADAR-AI/1.0"},
+            method="GET",
+        )
+        with urllib_request.urlopen(req, timeout=timeout_seconds) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        for entry in (data.get("results") or []) if isinstance(data, dict) else []:
+            if not isinstance(entry, dict):
+                continue
+            lat, lon = extract_valid_coordinates(
+                {"latitude": entry.get("latitude"), "longitude": entry.get("longitude")}
+            )
+            if lat is None or lon is None:
+                continue
+            entry_text = " ".join(
+                str(entry.get(k) or "")
+                for k in ("name", "admin1", "country", "country_code")
+            )
+            if city_matches_text(cleaned, entry_text):
+                return lat, lon
+    except Exception:  # noqa: BLE001 - network fallback must never break pipeline
+        pass
+
+    # 2. Photon (Komoot) Geocoding API
+    try:
+        qs = urllib_parse.urlencode({"q": cleaned, "limit": 3, "lang": "en"})
+        req = urllib_request.Request(
+            f"{PHOTON_GEOCODING_ENDPOINT}?{qs}",
+            headers={"User-Agent": "RADAR-AI/1.0"},
+            method="GET",
+        )
+        with urllib_request.urlopen(req, timeout=timeout_seconds) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        for feat in (data.get("features") or []) if isinstance(data, dict) else []:
+            if not isinstance(feat, dict):
+                continue
+            coords = (feat.get("geometry") or {}).get("coordinates")
+            props = feat.get("properties") or {}
+            if not isinstance(coords, list) or len(coords) < 2:
+                continue
+            lat, lon = extract_valid_coordinates(
+                {"latitude": coords[1], "longitude": coords[0]}
+            )
+            if lat is None or lon is None:
+                continue
+            props_text = " ".join(
+                str(props.get(k) or "")
+                for k in ("name", "city", "state", "country")
+            )
+            if city_matches_text(cleaned, props_text):
+                return lat, lon
+    except Exception:  # noqa: BLE001 - network fallback must never break pipeline
+        pass
+
     return None

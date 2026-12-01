@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+import threading
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -9,6 +11,8 @@ from pymongo import DESCENDING
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
+from app.core.config import settings
+from app.core.security import hash_password
 from app.db.mongodb import ensure_indexes, get_database
 
 
@@ -208,3 +212,149 @@ class ResearchRepository:
             return _strip_mongo_id(doc)
         except PyMongoError as exc:
             raise DatabaseUnavailableError(str(exc)) from exc
+
+
+class InMemoryFallbackRepository:
+    """Thread-safe in-memory repository fallback used when MongoDB is unreachable."""
+
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        self.users: dict[str, dict[str, Any]] = {}
+        self.research_jobs: dict[str, dict[str, Any]] = {}
+        self.opportunities: dict[str, dict[str, Any]] = {}
+        self.reports: dict[str, dict[str, Any]] = {}
+        self.ensure_demo_user()
+
+    def ensure_demo_user(self) -> Optional[dict[str, Any]]:
+        if not settings.demo_login_enabled or not settings.demo_user_email:
+            return None
+        with self._lock:
+            existing = self.get_user_by_email(settings.demo_user_email)
+            if existing is not None:
+                return existing
+            demo_doc = {
+                "user_id": "demo_user_radar",
+                "email": settings.demo_user_email,
+                "name": settings.demo_user_name or "RADAR Demo",
+                "password_hash": hash_password(settings.demo_user_password),
+                "created_at": utc_now_iso(),
+            }
+            self.users[demo_doc["user_id"]] = demo_doc
+            return copy.deepcopy(demo_doc)
+
+    def create_user(self, user: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            email = user["email"].strip().lower()
+            for existing in self.users.values():
+                if existing["email"] == email:
+                    raise DuplicateEmailError("An account with this email already exists.")
+            self.users[user["user_id"]] = copy.deepcopy(user)
+            return copy.deepcopy(user)
+
+    def get_user_by_email(self, email: str) -> Optional[dict[str, Any]]:
+        norm = email.strip().lower()
+        with self._lock:
+            for user in self.users.values():
+                if user["email"] == norm:
+                    return copy.deepcopy(user)
+        return None
+
+    def get_user_by_id(self, user_id: str) -> Optional[dict[str, Any]]:
+        with self._lock:
+            user = self.users.get(user_id)
+            return copy.deepcopy(user) if user else None
+
+    def create_research_job(self, record: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            self.research_jobs[record["research_id"]] = copy.deepcopy(record)
+            return copy.deepcopy(record)
+
+    def update_research_job(
+        self, research_id: str, updates: dict[str, Any]
+    ) -> Optional[dict[str, Any]]:
+        with self._lock:
+            if research_id not in self.research_jobs:
+                return None
+            job = self.research_jobs[research_id]
+            job.update(copy.deepcopy(updates))
+            job["updated_at"] = utc_now_iso()
+            return copy.deepcopy(job)
+
+    def get_research_job(self, research_id: str) -> Optional[dict[str, Any]]:
+        with self._lock:
+            job = self.research_jobs.get(research_id)
+            return copy.deepcopy(job) if job else None
+
+    def list_research_history(
+        self,
+        limit: int = 20,
+        skip: int = 0,
+        user_id: Optional[str] = None,
+    ) -> list[dict[str, Any]]:
+        with self._lock:
+            items = list(self.research_jobs.values())
+            if user_id is not None:
+                items = [item for item in items if item.get("user_id") == user_id]
+            ordered = sorted(
+                items,
+                key=lambda item: item["created_at"],
+                reverse=True,
+            )
+            return [copy.deepcopy(item) for item in ordered[skip : skip + limit]]
+
+    def save_opportunities(self, opportunities: list[dict[str, Any]]) -> None:
+        with self._lock:
+            for item in opportunities:
+                self.opportunities[item["opportunity_id"]] = copy.deepcopy(item)
+
+    def list_opportunities(
+        self,
+        research_id: Optional[str] = None,
+        limit: int = 20,
+        skip: int = 0,
+        user_id: Optional[str] = None,
+    ) -> list[dict[str, Any]]:
+        with self._lock:
+            items = list(self.opportunities.values())
+            if user_id is not None:
+                items = [item for item in items if item.get("user_id") == user_id]
+            if research_id:
+                items = [
+                    item for item in items if item.get("research_id") == research_id
+                ]
+            ordered = sorted(
+                items,
+                key=lambda item: item["created_at"],
+                reverse=True,
+            )
+            return [copy.deepcopy(item) for item in ordered[skip : skip + limit]]
+
+    def get_opportunity(self, opportunity_id: str) -> Optional[dict[str, Any]]:
+        with self._lock:
+            item = self.opportunities.get(opportunity_id)
+            return copy.deepcopy(item) if item else None
+
+    def save_report(self, report: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            self.reports[report["research_id"]] = copy.deepcopy(report)
+            return copy.deepcopy(report)
+
+    def get_report(self, identifier: str) -> Optional[dict[str, Any]]:
+        with self._lock:
+            if identifier in self.reports:
+                return copy.deepcopy(self.reports[identifier])
+            for report in self.reports.values():
+                if report.get("report_id") == identifier:
+                    return copy.deepcopy(report)
+        return None
+
+
+_fallback_repository: Optional[InMemoryFallbackRepository] = None
+
+
+def get_fallback_repository() -> InMemoryFallbackRepository:
+    """Return the process-wide singleton in-memory fallback repository."""
+    global _fallback_repository
+    if _fallback_repository is None:
+        _fallback_repository = InMemoryFallbackRepository()
+    return _fallback_repository

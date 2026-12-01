@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AppShell, triggerHistoryRefresh } from "@/components/AppShell";
 import { ResearchDashboardSections } from "@/components/DashboardSections";
+import { ExportPdfButton } from "@/components/ExportPdfButton";
 import {
   fetchReport,
   fetchResearchResults,
@@ -86,20 +87,25 @@ function ResultsDashboardContent() {
 
   if (!researchId) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-        <h2 className="text-lg font-semibold text-slate-900">
+      <div className="rounded-[28px] border border-[#08482D]/12 bg-white p-10 text-center shadow-xs">
+        <span className="inline-flex rounded-full bg-[#DAE7C7] px-3.5 py-1 text-xs font-semibold text-[#08482D]">
+          Workspace Empty
+        </span>
+        <h2 className="mt-3 font-display text-2xl font-bold text-[#101410]">
           No Investigation Selected
         </h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+        <p className="mx-auto mt-2 max-w-md text-sm text-[#5E5E61]">
           Start a new market research study or select a previous investigation
           from the Research History sidebar.
         </p>
-        <Link
-          href="/"
-          className="mt-5 inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
-        >
-          Start New Research
-        </Link>
+        <div className="mx-auto mt-6 w-fit rounded-full border-[1.5px] border-dashed border-[#08482D]/45 p-1.5">
+          <Link
+            href="/research"
+            className="inline-flex items-center justify-center rounded-full bg-[#08482D] px-6 py-2.5 text-sm font-medium text-white transition hover:bg-[#063A24]"
+          >
+            Start New Research →
+          </Link>
+        </div>
       </div>
     );
   }
@@ -110,39 +116,46 @@ function ResultsDashboardContent() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+      <section className="rounded-[28px] border border-[#08482D]/12 bg-white p-5 shadow-xs sm:p-7">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">
+            <span className="inline-flex rounded-full bg-[#DAE7C7] px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#08482D]">
               Intelligence Dashboard
-            </p>
-            <h2 className="mt-1 text-lg font-semibold text-slate-900 sm:text-xl">
+            </span>
+            <h2 className="mt-2 font-display text-xl font-bold tracking-tight text-[#101410] sm:text-2xl">
               {activeScope
                 ? `${activeScope.product_category} · ${activeScope.target_city}`
                 : "Loading Investigation..."}
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-[#5E5E61]">
               {activeScope
                 ? `Target Audience: ${activeScope.target_audience}`
                 : `Research ID: ${researchId}`}
             </p>
           </div>
 
-          <Link
-            href="/"
-            className="inline-flex w-fit items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
-          >
-            ← New Research
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <ExportPdfButton
+              results={results}
+              report={report}
+              disabled={loading || isInProgress}
+            />
+            <Link
+              href="/research"
+              className="inline-flex w-fit items-center justify-center rounded-full border border-[#08482D]/20 bg-[#FAFDF6] px-5 py-2.5 text-sm font-medium text-[#08482D] transition hover:bg-[#DAE7C7]/60"
+            >
+              ← New Research
+            </Link>
+          </div>
         </div>
 
         {isInProgress && statusData && (
-          <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4">
+          <div className="mt-5 rounded-2xl border border-[#08482D]/20 bg-[#F5F8EF] p-4">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-medium text-indigo-900">
+              <p className="text-sm font-medium text-[#101410]">
                 Research is running ({statusData.current_step ?? statusData.status})...
               </p>
-              <span className="text-xs font-semibold uppercase text-indigo-700">
+              <span className="rounded-full bg-[#DAE7C7] px-2.5 py-0.5 text-xs font-semibold uppercase text-[#08482D]">
                 {statusData.status}
               </span>
             </div>
@@ -150,7 +163,7 @@ function ResultsDashboardContent() {
               {Object.entries(statusData.modules_status ?? {}).map(([mod, st]) => (
                 <span
                   key={mod}
-                  className="rounded-full border border-indigo-200 bg-white px-2.5 py-0.5 text-[11px] text-slate-700"
+                  className="rounded-full border border-[#08482D]/15 bg-white px-3 py-0.5 text-[11px] text-[#5E5E61]"
                 >
                   {mod.replace(/_/g, " ")}: {st}
                 </span>
@@ -162,7 +175,7 @@ function ResultsDashboardContent() {
         {errorMessage && (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+            className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
           >
             {errorMessage}
           </div>
@@ -171,7 +184,7 @@ function ResultsDashboardContent() {
         {results?.status === "failed" && (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+            className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
           >
             Research job failed.{" "}
             {Array.isArray(results.errors) && results.errors.length > 0
@@ -184,7 +197,7 @@ function ResultsDashboardContent() {
       </section>
 
       {loading && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        <div className="rounded-[28px] border border-[#08482D]/12 bg-white p-8 text-center text-sm text-[#5E5E61]">
           Fetching research status and results...
         </div>
       )}
@@ -199,7 +212,7 @@ export default function ResultsPage() {
     <AppShell>
       <Suspense
         fallback={
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
+          <div className="rounded-[28px] border border-[#08482D]/12 bg-white p-6 text-sm text-[#5E5E61]">
             Loading research dashboard...
           </div>
         }

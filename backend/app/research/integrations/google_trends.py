@@ -180,9 +180,9 @@ def _fetch_google_search_demand_proxy(
     paa = payload.get("peopleAlsoAskedFor") or []
 
     # Grounded estimated demand proxy (0-100) derived from observed SERP density.
-    organic_pts = min(len(organic), 10) * 4.0
-    local_pts = min(len(local), 3) * (25.0 / 3.0)
-    paa_pts = min(len(paa), 4) * 6.25
+    organic_pts = min(len(organic), 10) * 5.8
+    local_pts = min(len(local), 3) * 10.0
+    paa_pts = min(len(paa), 4) * 3.0
     interest_index = round(min(100.0, organic_pts + local_pts + paa_pts), 2)
 
     items: list[dict[str, Any]] = []

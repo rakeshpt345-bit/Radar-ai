@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { AuthCard } from "@/components/AuthCard";
 import { Sidebar } from "@/components/Sidebar";
 import {
@@ -26,6 +27,17 @@ export function triggerHistoryRefresh() {
 
 interface AppShellProps {
   children: ReactNode;
+}
+
+function AuthGate({
+  onAuthenticated,
+}: {
+  onAuthenticated: (user: AuthUser) => void;
+}) {
+  const searchParams = useSearchParams();
+  const initialMode =
+    searchParams.get("auth") === "register" ? "register" : "login";
+  return <AuthCard onAuthenticated={onAuthenticated} initialMode={initialMode} />;
 }
 
 export function AppShell({ children }: AppShellProps) {
@@ -67,22 +79,40 @@ export function AppShell({ children }: AppShellProps) {
     }
   }, []);
 
+  const checkHealth = useCallback(async (): Promise<boolean> => {
+    try {
+      const healthData = await fetchHealth();
+      setHealth(healthData);
+      setHealthError(null);
+      return true;
+    } catch (error) {
+      setHealth(null);
+      setHealthError(
+        error instanceof Error
+          ? error.message
+          : "Unable to reach FastAPI backend"
+      );
+      return false;
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
     async function loadInitialState() {
-      try {
-        const healthData = await fetchHealth();
-        if (!active) return;
-        setHealth(healthData);
-        setHealthError(null);
-      } catch (error) {
-        if (!active) return;
-        setHealthError(
-          error instanceof Error
-            ? error.message
-            : "Unable to reach FastAPI backend"
-        );
+      const healthy = await checkHealth();
+      if (!active) return;
+
+      if (!healthy) {
+        const scheduleRetry = () => {
+          retryTimer = setTimeout(async () => {
+            if (!active) return;
+            const ok = await checkHealth();
+            if (!ok && active) scheduleRetry();
+          }, 4000);
+        };
+        scheduleRetry();
       }
 
       if (getStoredToken()) {
@@ -109,9 +139,10 @@ export function AppShell({ children }: AppShellProps) {
 
     return () => {
       active = false;
+      if (retryTimer) clearTimeout(retryTimer);
       window.removeEventListener(HISTORY_REFRESH_EVENT, handleRefresh);
     };
-  }, [loadHistory]);
+  }, [checkHealth, loadHistory]);
 
   function handleAuthenticated(authenticatedUser: AuthUser) {
     setUser(authenticatedUser);
@@ -127,8 +158,8 @@ export function AppShell({ children }: AppShellProps) {
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
-      <Suspense fallback={<div className="hidden w-72 bg-slate-950 lg:block" />}>
+    <div className="flex min-h-screen bg-[#F5F8EF] text-[#101410] lg:h-screen lg:overflow-hidden">
+      <Suspense fallback={<div className="hidden w-72 shrink-0 bg-[#FAFDF6] lg:block lg:h-screen" />}>
         <Sidebar
           history={history}
           historyLoading={historyLoading}
@@ -139,14 +170,14 @@ export function AppShell({ children }: AppShellProps) {
         />
       </Suspense>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
+      <div className="flex min-w-0 flex-1 flex-col lg:h-screen lg:overflow-y-auto">
+        <header className="sticky top-0 z-20 border-b border-[#08482D]/12 bg-[#F5F8EF]/90 backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setMobileSidebarOpen((prev) => !prev)}
-                className="inline-flex rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 lg:hidden"
+                className="inline-flex rounded-full border border-[#08482D]/15 bg-white p-2 text-[#101410] transition hover:bg-[#DAE7C7]/60 hover:text-[#08482D] lg:hidden"
                 aria-label="Toggle sidebar"
                 aria-expanded={mobileSidebarOpen}
               >
@@ -164,7 +195,7 @@ export function AppShell({ children }: AppShellProps) {
               <button
                 type="button"
                 onClick={() => setDesktopSidebarOpen((prev) => !prev)}
-                className="hidden rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 lg:inline-flex"
+                className="hidden rounded-full border border-[#08482D]/15 bg-white p-2 text-[#101410] transition hover:bg-[#DAE7C7]/60 hover:text-[#08482D] lg:inline-flex"
                 aria-label={
                   desktopSidebarOpen ? "Collapse sidebar" : "Expand sidebar"
                 }
@@ -186,10 +217,10 @@ export function AppShell({ children }: AppShellProps) {
               </button>
 
               <div>
-                <h1 className="text-sm font-semibold text-slate-900 sm:text-base">
+                <h1 className="font-display text-sm font-bold tracking-tight text-[#101410] sm:text-base">
                   Market Research &amp; Product Opportunity Intelligence
                 </h1>
-                <p className="hidden text-xs text-slate-500 sm:block">
+                <p className="hidden text-xs text-[#5E5E61] sm:block">
                   City-level demand, competitor, product, and customer analysis
                 </p>
               </div>
@@ -197,14 +228,14 @@ export function AppShell({ children }: AppShellProps) {
 
             <div className="flex items-center gap-2 text-xs">
               {user && (
-                <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-slate-700 sm:inline-flex">
+                <div className="hidden items-center gap-2 rounded-full border border-[#08482D]/15 bg-white px-3.5 py-1.5 text-[#101410] shadow-xs sm:inline-flex">
                   <span className="max-w-36 truncate font-medium">
                     {user.email}
                   </span>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="font-semibold text-indigo-600 hover:text-indigo-800"
+                    className="font-semibold text-[#08482D] hover:underline"
                   >
                     Sign out
                   </button>
@@ -213,26 +244,28 @@ export function AppShell({ children }: AppShellProps) {
 
               {health ? (
                 <div
-                  className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-medium text-emerald-800"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#08482D]/15 bg-[#DAE7C7] px-3.5 py-1.5 font-medium text-[#08482D]"
                   title={`Backend: ${API_BASE_URL} | MongoDB: ${health.database.status}`}
                 >
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  <span className="h-2 w-2 rounded-full bg-[#08482D]" />
                   <span>API Connected</span>
-                  <span className="hidden text-emerald-700/80 sm:inline">
+                  <span className="hidden text-[#08482D]/75 sm:inline">
                     · DB {health.database.status}
                   </span>
                 </div>
               ) : healthError ? (
-                <div
-                  className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 font-medium text-amber-800"
-                  title={`${API_BASE_URL}: ${healthError}`}
+                <button
+                  type="button"
+                  onClick={() => void checkHealth()}
+                  className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1.5 font-medium text-amber-800 transition hover:bg-amber-100"
+                  title={`${API_BASE_URL}: ${healthError} (Click to retry)`}
                 >
                   <span className="h-2 w-2 rounded-full bg-amber-500" />
                   <span>Backend Offline</span>
-                </div>
+                </button>
               ) : (
-                <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 font-medium text-slate-600">
-                  <span className="h-2 w-2 rounded-full bg-slate-400" />
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#08482D]/12 bg-white px-3.5 py-1.5 font-medium text-[#5E5E61]">
+                  <span className="h-2 w-2 rounded-full bg-[#5E5E61]/50" />
                   <span>Checking API...</span>
                 </div>
               )}
@@ -242,13 +275,21 @@ export function AppShell({ children }: AppShellProps) {
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {!authChecked ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+            <div className="rounded-3xl border border-[#08482D]/12 bg-white p-8 text-center text-sm text-[#5E5E61]">
               Verifying workspace session...
             </div>
           ) : user ? (
             children
           ) : (
-            <AuthCard onAuthenticated={handleAuthenticated} />
+            <Suspense
+              fallback={
+                <div className="rounded-3xl border border-[#08482D]/12 bg-white p-8 text-center text-sm text-[#5E5E61]">
+                  Loading workspace login...
+                </div>
+              }
+            >
+              <AuthGate onAuthenticated={handleAuthenticated} />
+            </Suspense>
           )}
         </main>
       </div>

@@ -8,7 +8,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.core.config import settings
 from app.core.rate_limit import SlidingWindowRateLimiter
 from app.core.security import AuthenticatedUser, decode_access_token
-from app.db.repository import ResearchRepository
+from app.db.mongodb import is_database_reachable
+from app.db.repository import ResearchRepository, get_fallback_repository
 from app.research.orchestrator import ResearchOrchestrator
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -19,7 +20,9 @@ _research_rate_limiter = SlidingWindowRateLimiter(
 
 
 def get_repository() -> ResearchRepository:
-    """Provide the MongoDB-backed research repository."""
+    """Provide the MongoDB-backed repository, falling back cleanly when DB is down."""
+    if not is_database_reachable() and settings.demo_login_enabled:
+        return get_fallback_repository()  # type: ignore[return-value]
     return ResearchRepository()
 
 

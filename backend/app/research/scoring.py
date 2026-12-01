@@ -72,11 +72,11 @@ def _score_competition_dimension(competition_metrics: dict[str, Any]) -> dict[st
     local = competition_metrics.get("local_competitor_count") or 0
     total_competitors = online + local
 
-    # Gentle saturation penalty so active scale categories still leave competitive headroom.
-    raw_score = 78.0 - min(total_competitors, 40) * 0.9
+    # Moderate saturation penalty so active category volume doesn't crush real city headroom.
+    raw_score = 88.0 - min(total_competitors, 40) * 0.45
     avg_rating = competition_metrics.get("average_local_rating")
-    if avg_rating is not None and avg_rating < 4.5:
-        raw_score += (4.5 - avg_rating) * 15.0
+    if avg_rating is not None and avg_rating < 4.7:
+        raw_score += (4.7 - avg_rating) * 15.0
 
     score = _clamp_score(raw_score)
     rating_note = f", avg local rating={avg_rating}" if avg_rating is not None else ""
@@ -104,21 +104,24 @@ def _score_product_dimension(product_metrics: dict[str, Any]) -> dict[str, Any]:
 
     # High SKU presence confirms active quick-commerce demand; low SKU count shows whitespace.
     if total_products <= 25:
-        raw_score = 55.0 + (25 - total_products) * 0.8
+        raw_score = 72.0 + (25 - total_products) * 0.7
     else:
-        raw_score = 55.0 - min(18.0, (total_products - 25) * 0.45)
+        raw_score = 70.0 - min(15.0, (total_products - 25) * 0.2)
 
     notes: list[str] = [f"primary={primary}", f"cross_platform={cross}"]
     if oos_ratio is not None and oos_ratio > 0:
         raw_score += min(25.0, oos_ratio * 45.0)
         notes.append(f"out_of_stock={round(oos_ratio * 100, 1)}%")
     if unique_brands is not None and total_products >= 10 and unique_brands <= 6:
-        raw_score += 8.0
+        raw_score += 10.0
         notes.append(f"concentrated_brands={unique_brands}")
 
     score = _clamp_score(raw_score)
     rationale = f"Evaluated {total_products} product listings ({', '.join(notes)})."
     return {"status": "scored", "score": score, "rationale": rationale}
+
+
+CUSTOMER_PAIN_ZERO_REVIEWS_BASELINE = 50.0
 
 
 def _score_customer_pain_dimension(pain_metrics: dict[str, Any]) -> dict[str, Any]:
@@ -132,6 +135,13 @@ def _score_customer_pain_dimension(pain_metrics: dict[str, Any]) -> dict[str, An
 
     neg_ratio = pain_metrics.get("negative_sentiment_ratio")
     review_count = pain_metrics.get("review_count") or 0
+    if neg_ratio is None and review_count <= 0:
+        return {
+            "status": "insufficient_data",
+            "score": None,
+            "rationale": "Google Maps returned 0 customer reviews for sentiment evaluation.",
+        }
+
     if neg_ratio is not None:
         # Scale dissatisfaction meaningfully: 25% negative reviews -> 55/100, 50% -> 85/100.
         score = _clamp_score(25.0 + float(neg_ratio) * 120.0)
@@ -225,13 +235,37 @@ def calculate_opportunity_scores(
         }
         return scoring_summary, []
 
-    available_weight = sum(weight for weight, _ in scored_dimensions.values())
+    real_available_weight = sum(weight for weight, _ in scored_dimensions.values())
+    confidence = round(real_available_weight / total_configured_weight, 4)
+
+    # When sufficiency is met via other modules but Google Maps returned 0 reviews,
+    # retain customer_pain_points at its normal configured weight with a 20/100 floor baseline.
+    weighted_dimensions = dict(scored_dimensions)
+    if "customer_pain_points" not in weighted_dimensions and cfg.customer_pain_weight > 0:
+        baseline_result = {
+            "status": "scored",
+            "score": CUSTOMER_PAIN_ZERO_REVIEWS_BASELINE,
+            "baseline_applied": True,
+            "rationale": (
+                "No customer reviews returned by Google Maps; applied minimum "
+                f"baseline score of {CUSTOMER_PAIN_ZERO_REVIEWS_BASELINE}/100 at normal weight."
+            ),
+        }
+        weighted_dimensions["customer_pain_points"] = (
+            cfg.customer_pain_weight,
+            baseline_result,
+        )
+        dimensions_output["customer_pain_points"] = {
+            "weight": cfg.customer_pain_weight,
+            **baseline_result,
+        }
+
+    available_weight = sum(weight for weight, _ in weighted_dimensions.values())
     weighted_sum = sum(
         (weight / available_weight) * float(result["score"])
-        for weight, result in scored_dimensions.values()
+        for weight, result in weighted_dimensions.values()
     )
     overall_score = _clamp_score(weighted_sum)
-    confidence = round(available_weight / total_configured_weight, 4)
 
     if overall_score >= cfg.high_opportunity_threshold:
         tier = "high"
@@ -240,16 +274,22 @@ def calculate_opportunity_scores(
     else:
         tier = "low"
 
-    for name, (weight, result) in scored_dimensions.items():
+    for name, (weight, result) in weighted_dimensions.items():
         effective_weight = round(weight / available_weight, 4)
         dimensions_output[name]["effective_weight"] = effective_weight
         dimensions_output[name]["weighted_contribution"] = round(
             effective_weight * float(result["score"]), 2
         )
 
+    baseline_note = (
+        f" (including {CUSTOMER_PAIN_ZERO_REVIEWS_BASELINE}/100 baseline for missing customer reviews)"
+        if "customer_pain_points" not in scored_dimensions
+        and "customer_pain_points" in weighted_dimensions
+        else ""
+    )
     explanation = (
         f"Opportunity score {overall_score}/100 ({tier}) computed from "
-        f"{available_count}/4 scored dimensions with confidence {confidence}."
+        f"{available_count}/4 live dimensions{baseline_note} with confidence {confidence}."
     )
 
     scoring_summary = {

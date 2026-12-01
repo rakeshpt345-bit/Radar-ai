@@ -6,7 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parents[2]
-load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR / ".env", override=True)
 
 
 @dataclass(frozen=True)
@@ -19,9 +19,19 @@ class Settings:
     cors_origins: tuple[str, ...] = tuple(
         origin.strip()
         for origin in os.getenv(
-            "CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+            "CORS_ORIGINS",
+            "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001",
         ).split(",")
         if origin.strip()
+    )
+    cors_origin_regex: str = os.getenv(
+        "CORS_ORIGIN_REGEX",
+        r"https://.*\.vercel\.app" if os.getenv("VERCEL") else "",
+    ).strip()
+    run_research_sync: bool = (
+        os.getenv("RESEARCH_SYNC_IN_REQUEST", "").strip().lower()
+        in {"1", "true", "yes"}
+        or bool(os.getenv("VERCEL"))
     )
     mongodb_uri: str = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
     mongodb_db_name: str = os.getenv("MONGODB_DB_NAME", "radar_ai")
@@ -29,6 +39,9 @@ class Settings:
 
     # Scrapingdog API credentials
     scrapingdog_api_key: str = os.getenv("SCRAPINGDOG_API_KEY", "")
+
+    # Google Maps Geocoding API key (server-side, optional)
+    google_maps_api_key: str = os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
 
     # Configurable opportunity scoring weights & sufficiency threshold
     scoring_weight_demand: float = float(os.getenv("SCORING_WEIGHT_DEMAND", "0.30"))
@@ -69,6 +82,17 @@ class Settings:
     research_rate_limit_window_seconds: int = int(
         os.getenv("RESEARCH_RATE_LIMIT_WINDOW_SECONDS", "300")
     )
+
+    # Single demo login account (works both with live MongoDB and offline DB fallback)
+    demo_login_enabled: bool = (
+        os.getenv("DEMO_LOGIN_ENABLED", "true").strip().lower()
+        in {"1", "true", "yes"}
+    )
+    demo_user_email: str = (
+        os.getenv("DEMO_USER_EMAIL", "demo@radarai.com").strip().lower()
+    )
+    demo_user_password: str = os.getenv("DEMO_USER_PASSWORD", "RadarDemo@2026")
+    demo_user_name: str = os.getenv("DEMO_USER_NAME", "RADAR Demo").strip()
 
 
 settings = Settings()

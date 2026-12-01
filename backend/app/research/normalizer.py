@@ -22,6 +22,76 @@ _UNIT_PATTERN = re.compile(
 )
 _COUNT_PATTERN = re.compile(r"^\s*(?P<num>\d+(?:,\d+)*(?:\.\d+)?)\s*(?P<suffix>[km]?)\s*$", re.IGNORECASE)
 
+_CITY_ALIASES: dict[str, tuple[str, ...]] = {
+    "bengaluru": ("bengaluru", "bangalore"),
+    "bangalore": ("bangalore", "bengaluru"),
+    "mumbai": ("mumbai", "bombay"),
+    "kolkata": ("kolkata", "calcutta"),
+    "chennai": ("chennai", "madras"),
+    "new delhi": ("new delhi", "delhi"),
+    "delhi": ("delhi", "new delhi"),
+    "gurugram": ("gurugram", "gurgaon"),
+    "gurgaon": ("gurgaon", "gurugram"),
+}
+
+
+def city_matches_text(target_city: str, text: Any) -> bool:
+    """Return True if text mentions the target city (or known city alias)."""
+    city_token = str(target_city or "").split(",")[0].strip().lower()
+    if not city_token:
+        return False
+    haystack = str(text or "").lower()
+    if not haystack:
+        return False
+    aliases = _CITY_ALIASES.get(city_token, (city_token,))
+    return any(re.search(rf"\b{re.escape(alias)}\b", haystack) for alias in aliases)
+
+
+def extract_valid_coordinates(
+    source: Any,
+) -> tuple[Optional[float], Optional[float]]:
+    """Extract and validate (latitude, longitude) from dict or gps_coordinates."""
+    if not isinstance(source, dict):
+        return None, None
+
+    gps = source.get("gps_coordinates")
+    raw_lat = source.get("latitude")
+    raw_lon = source.get("longitude")
+    if (raw_lat is None or raw_lon is None) and isinstance(gps, dict):
+        raw_lat = gps.get("latitude") if gps.get("latitude") is not None else gps.get("lat")
+        raw_lon = gps.get("longitude") if gps.get("longitude") is not None else gps.get("lng")
+
+    if (
+        isinstance(raw_lat, (int, float))
+        and isinstance(raw_lon, (int, float))
+        and not isinstance(raw_lat, bool)
+        and not isinstance(raw_lon, bool)
+    ):
+        lat = float(raw_lat)
+        lon = float(raw_lon)
+        if (
+            math.isfinite(lat)
+            and math.isfinite(lon)
+            and -90.0 <= lat <= 90.0
+            and -180.0 <= lon <= 180.0
+            and not (lat == 0.0 and lon == 0.0)
+        ):
+            return round(lat, 6), round(lon, 6)
+    return None, None
+
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Compute great-circle distance in kilometers between two coordinates."""
+    r = 6371.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    a = (
+        math.sin(dphi / 2.0) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2.0) ** 2
+    )
+    return 2.0 * r * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+
 
 def parse_price(value: Any) -> Optional[float]:
     """Parse INR price strings/numbers; return None when missing or <= 0."""
@@ -282,6 +352,15 @@ def _normalize_competitor_payload(payload: dict[str, Any], module: str) -> dict[
             if reviews is not None and reviews > 0:
                 weighted_sum += rating * reviews
                 total_weight += reviews
+
+        lat, lon = extract_valid_coordinates(updated)
+        updated["latitude"] = lat
+        updated["longitude"] = lon
+        if lat is not None and lon is not None:
+            updated["gps_coordinates"] = {"latitude": lat, "longitude": lon}
+        else:
+            updated["gps_coordinates"] = None
+
         normalized_items.append(updated)
 
     result = dict(payload)

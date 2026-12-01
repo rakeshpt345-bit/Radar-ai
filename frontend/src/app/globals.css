@@ -2,6 +2,21 @@
 
 :root {
   color-scheme: light;
+  --bg: #F5F8EF;
+  --surface: #FFFFFF;
+  --surface-soft: #FAFDF6;
+  --green: #08482D;
+  --green-hover: #063A24;
+  --mint: #DAE7C7;
+  --sage: #CBE0AF;
+  --ink: #101410;
+  --sub: #5E5E61;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: var(--font-inter-tight), var(--font-inter), sans-serif;
+  --font-hand: var(--font-caveat), cursive;
 }
 
 html {
@@ -9,6 +24,15 @@ html {
 }
 
 body {
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-inter-tight), var(--font-inter), sans-serif;
+}
+
+.font-hand {
+  font-family: var(--font-caveat), cursive;
 }

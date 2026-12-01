@@ -5,10 +5,12 @@ import { loginUser, registerUser, type AuthUser } from "@/lib/api";
 
 export function AuthCard({
   onAuthenticated,
+  initialMode = "login",
 }: {
   onAuthenticated: (user: AuthUser) => void;
+  initialMode?: "login" | "register";
 }) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,30 +45,30 @@ export function AuthCard({
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-7rem)] items-center justify-center py-6">
-      <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+    <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center py-6">
+      <section className="w-full max-w-md rounded-[28px] border border-[#08482D]/12 bg-white p-6 shadow-xs sm:p-8">
+        <span className="inline-flex items-center rounded-full bg-[#DAE7C7] px-3.5 py-1 text-xs font-semibold text-[#08482D]">
           RADAR AI · Workspace Access
         </span>
-        <h2 className="mt-3 text-xl font-bold text-slate-900">
+        <h2 className="mt-3 font-display text-2xl font-bold tracking-tight text-[#101410]">
           {mode === "login" ? "Sign in to RADAR AI" : "Create your account"}
         </h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-[#5E5E61]">
           Your market research investigations and AI reports are private to your
           account.
         </p>
 
-        <div className="mt-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+        <div className="mt-5 grid grid-cols-2 rounded-full bg-[#F5F8EF] p-1 text-xs font-semibold">
           <button
             type="button"
             onClick={() => {
               setMode("login");
               setError(null);
             }}
-            className={`rounded-lg py-2 transition ${
+            className={`rounded-full py-2 transition ${
               mode === "login"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-[#08482D] text-white shadow-xs"
+                : "text-[#5E5E61] hover:text-[#101410]"
             }`}
           >
             Sign In
@@ -77,10 +79,10 @@ export function AuthCard({
               setMode("register");
               setError(null);
             }}
-            className={`rounded-lg py-2 transition ${
+            className={`rounded-full py-2 transition ${
               mode === "register"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-[#08482D] text-white shadow-xs"
+                : "text-[#5E5E61] hover:text-[#101410]"
             }`}
           >
             Create Account
@@ -92,7 +94,7 @@ export function AuthCard({
             <div>
               <label
                 htmlFor="auth-name"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                className="block text-xs font-semibold uppercase tracking-wide text-[#5E5E61]"
               >
                 Name (Optional)
               </label>
@@ -102,7 +104,7 @@ export function AuthCard({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
-                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="mt-1.5 w-full rounded-2xl border border-[#08482D]/15 bg-[#F5F8EF]/70 px-4 py-3 text-sm text-[#101410] focus:border-[#08482D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#08482D]/15"
               />
             </div>
           )}
@@ -110,7 +112,7 @@ export function AuthCard({
           <div>
             <label
               htmlFor="auth-email"
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              className="block text-xs font-semibold uppercase tracking-wide text-[#5E5E61]"
             >
               Email
             </label>
@@ -121,14 +123,14 @@ export function AuthCard({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className="mt-1.5 w-full rounded-2xl border border-[#08482D]/15 bg-[#F5F8EF]/70 px-4 py-3 text-sm text-[#101410] focus:border-[#08482D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#08482D]/15"
             />
           </div>
 
           <div>
             <label
               htmlFor="auth-password"
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              className="block text-xs font-semibold uppercase tracking-wide text-[#5E5E61]"
             >
               Password
             </label>
@@ -142,31 +144,57 @@ export function AuthCard({
               placeholder={
                 mode === "register" ? "At least 8 characters" : "Enter password"
               }
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className="mt-1.5 w-full rounded-2xl border border-[#08482D]/15 bg-[#F5F8EF]/70 px-4 py-3 text-sm text-[#101410] focus:border-[#08482D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#08482D]/15"
             />
           </div>
 
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
+              className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
             >
               {error}
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {submitting
-              ? "Please wait..."
-              : mode === "login"
-              ? "Sign In"
-              : "Create Account"}
-          </button>
+          <div className="rounded-full border-[1.5px] border-dashed border-[#08482D]/40 p-1.5">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-full bg-[#08482D] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#063A24] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {submitting
+                ? "Please wait..."
+                : mode === "login"
+                ? "Sign In"
+                : "Create Account"}
+            </button>
+          </div>
         </form>
+
+        {mode === "login" && (
+          <div className="mt-5 rounded-2xl border border-[#08482D]/15 bg-[#F5F8EF]/80 p-3.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[#08482D]">Demo Login</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail("demo@radarai.com");
+                  setPassword("RadarDemo@2026");
+                  setError(null);
+                }}
+                className="rounded-full bg-[#DAE7C7] px-3 py-1 text-[11px] font-semibold text-[#08482D] transition hover:bg-[#CBE0AF]"
+              >
+                Fill Demo Credentials
+              </button>
+            </div>
+            <p className="mt-1.5 text-[#5E5E61]">
+              Email: <code className="font-semibold text-[#101410]">demo@radarai.com</code>
+              <br />
+              Password: <code className="font-semibold text-[#101410]">RadarDemo@2026</code>
+            </p>
+          </div>
+        )}
       </section>
     </div>
   );

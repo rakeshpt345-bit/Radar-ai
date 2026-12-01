@@ -27,12 +27,12 @@ export function OpportunityScoreGauge({
   const strokeDashoffset = circumference - (clamped / 100) * circumference;
 
   const strokeColor = !hasScore
-    ? "#cbd5e1"
+    ? "#CBE0AF"
     : clamped >= 70
-    ? "#10b981"
+    ? "#08482D"
     : clamped >= 45
-    ? "#f59e0b"
-    : "#ef4444";
+    ? "#d97706"
+    : "#dc2626";
 
   const tierLabel =
     tier === "high"
@@ -44,7 +44,7 @@ export function OpportunityScoreGauge({
       : "Insufficient Data";
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-center">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-[#08482D]/12 bg-[#F5F8EF]/80 p-4 text-center">
       <div className="relative flex h-32 w-32 items-center justify-center">
         <svg viewBox="0 0 128 128" className="h-32 w-32 -rotate-90">
           <circle
@@ -52,7 +52,7 @@ export function OpportunityScoreGauge({
             cy="64"
             r={radius}
             fill="none"
-            stroke="#e2e8f0"
+            stroke="#DAE7C7"
             strokeWidth="10"
           />
           <circle
@@ -68,19 +68,19 @@ export function OpportunityScoreGauge({
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-2xl font-bold text-slate-900">
+          <span className="font-display text-2xl font-bold text-[#101410]">
             {hasScore ? score : "—"}
           </span>
-          <span className="text-[11px] font-medium text-slate-500">
+          <span className="text-[11px] font-medium text-[#5E5E61]">
             {hasScore ? "out of 100" : "No score"}
           </span>
         </div>
       </div>
 
-      <span className="mt-2 inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+      <span className="mt-2 inline-flex items-center rounded-full border border-[#08482D]/15 bg-white px-3 py-0.5 text-xs font-semibold text-[#08482D]">
         {tierLabel}
       </span>
-      <p className="mt-1 text-[11px] text-slate-500">
+      <p className="mt-1 text-[11px] text-[#5E5E61]">
         Confidence: {Math.round(safeConfidence * 100)}%
       </p>
     </div>
@@ -121,23 +121,23 @@ export function HorizontalBarChart({
         return (
           <div key={item.label} className="space-y-1">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="truncate font-medium text-slate-700">
+              <span className="truncate font-medium text-[#101410]">
                 {item.label}
               </span>
-              <span className="shrink-0 font-semibold text-slate-900">
+              <span className="shrink-0 font-semibold text-[#101410]">
                 {item.value}
                 {unit}
                 {item.hint ? (
-                  <span className="ml-1.5 font-normal text-slate-400">
+                  <span className="ml-1.5 font-normal text-[#5E5E61]">
                     ({item.hint})
                   </span>
                 ) : null}
               </span>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#DAE7C7]/60">
               <div
                 className={`h-full rounded-full transition-all ${
-                  item.colorClass || "bg-indigo-600"
+                  item.colorClass || "bg-[#08482D]"
                 }`}
                 style={{ width: `${pct}%` }}
               />
@@ -185,7 +185,7 @@ export function TrendLineChart({ points }: { points: TrendPoint[] }) {
   },${height - padY}`;
 
   return (
-    <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white p-3">
+    <div className="w-full overflow-hidden rounded-2xl border border-[#08482D]/12 bg-[#FAFDF6] p-3">
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="h-40 w-full"
@@ -197,13 +197,13 @@ export function TrendLineChart({ points }: { points: TrendPoint[] }) {
           y1={height - padY}
           x2={width - padX}
           y2={height - padY}
-          stroke="#e2e8f0"
-          strokeWidth="1"
+          stroke="#DAE7C7"
+          strokeWidth="1.2"
         />
-        <polygon points={area} fill="rgba(79, 70, 229, 0.12)" />
+        <polygon points={area} fill="rgba(8, 72, 45, 0.12)" />
         <polyline
           fill="none"
-          stroke="#4f46e5"
+          stroke="#08482D"
           strokeWidth="2.5"
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -211,12 +211,12 @@ export function TrendLineChart({ points }: { points: TrendPoint[] }) {
         />
         {coords.map((c, idx) => (
           <g key={`${c.label}-${idx}`}>
-            <circle cx={c.x} cy={c.y} r="3.5" fill="#4f46e5" />
+            <circle cx={c.x} cy={c.y} r="3.5" fill="#08482D" />
             <title>{`${c.label}: ${c.value}`}</title>
           </g>
         ))}
       </svg>
-      <div className="mt-1 flex justify-between px-2 text-[11px] text-slate-500">
+      <div className="mt-1 flex justify-between px-2 text-[11px] text-[#5E5E61]">
         <span>{safePoints[0].label}</span>
         <span>{safePoints[safePoints.length - 1].label}</span>
       </div>

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.dependencies import get_current_user, get_repository
+from app.core.config import settings
 from app.core.security import (
     AuthenticatedUser,
     create_access_token,
@@ -101,8 +102,29 @@ def login_user(
     payload: LoginRequest,
     repository: ResearchRepository = Depends(get_repository),
 ) -> dict:
-    """Authenticate an existing user and issue a JWT Bearer token."""
+    """Authenticate an existing user (or configured demo account) and issue a JWT Bearer token."""
     user = repository.get_user_by_email(payload.email)
+
+    # Support the single demo credential seamlessly even before manual registration or when DB is offline.
+    if (
+        user is None
+        and settings.demo_login_enabled
+        and settings.demo_user_email
+        and payload.email == settings.demo_user_email
+        and payload.password == settings.demo_user_password
+    ):
+        demo_doc = {
+            "user_id": "demo_user_radar",
+            "email": settings.demo_user_email,
+            "name": settings.demo_user_name or "RADAR Demo",
+            "password_hash": hash_password(settings.demo_user_password),
+            "created_at": utc_now_iso(),
+        }
+        try:
+            user = repository.create_user(demo_doc)
+        except DuplicateEmailError:
+            user = repository.get_user_by_email(settings.demo_user_email)
+
     if user is None or not verify_password(payload.password, user.get("password_hash", "")):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

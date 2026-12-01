@@ -12,6 +12,7 @@ from app.api.dependencies import (
     get_orchestrator,
     get_repository,
 )
+from app.core.config import settings
 from app.core.security import AuthenticatedUser
 from app.db.repository import ResearchRepository
 from app.research.orchestrator import ResearchOrchestrator, build_initial_research_record
@@ -57,6 +58,16 @@ def start_research(
         user_id=current_user.user_id,
     )
     repository.create_research_job(initial_record)
+
+    if settings.run_research_sync:
+        completed_record = orchestrator.run_research(research_id) or initial_record
+        return {
+            "research_id": research_id,
+            "status": completed_record.get("status", initial_record["status"]),
+            "input": completed_record.get("input", initial_record["input"]),
+            "created_at": completed_record.get("created_at", initial_record["created_at"]),
+            "message": "Research investigation completed.",
+        }
 
     background_tasks.add_task(orchestrator.run_research, research_id)
 

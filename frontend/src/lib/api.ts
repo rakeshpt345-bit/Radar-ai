@@ -264,10 +264,11 @@ async function apiRequest<T>(
     ? { Authorization: `Bearer ${token}` }
     : {};
 
+  const hasBody = init?.body !== undefined && init?.body !== null;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      ...(hasBody ? { "Content-Type": "application/json" } : {}),
       ...authHeader,
       ...(init?.headers ?? {}),
     },
