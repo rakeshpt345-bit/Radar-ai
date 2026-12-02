@@ -96,3 +96,7 @@ class Settings:
 
 
 settings = Settings()
+print("DEBUG APP_ENV:", settings.app_env)
+print("DEBUG MONGO URI EXISTS:", bool(settings.mongodb_uri))
+print("DEBUG MONGO IS ATLAS:", settings.mongodb_uri.startswith("mongodb+srv://"))
+print("DEBUG MONGO DB:", settings.mongodb_db_name)
